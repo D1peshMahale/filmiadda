@@ -1,0 +1,103 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account &amp; Data — FilmiAdda</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: #090B10;
+      color: #E2E8F0;
+      line-height: 1.65;
+      padding: 24px 16px 64px;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #121622;
+      border: 1px solid #232B40;
+      border-radius: 16px;
+      padding: 32px 28px;
+    }
+    h1 { color: #FFFFFF; font-size: 26px; margin-top: 0; }
+    p, li { font-size: 15px; color: #CBD5E1; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 18px 0 6px; color: #FFFFFF; }
+    input, textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #2D3748;
+      background: #090B10;
+      color: #FFFFFF;
+      font-size: 15px;
+    }
+    button {
+      margin-top: 18px;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #E50914;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:hover { background: #FF1E2B; }
+    .notice {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6EE7B7;
+      font-size: 14px;
+      display: none;
+    }
+    a { color: #60A5FA; text-decoration: none; }
+    .back { display: inline-block; margin-bottom: 18px; font-size: 14px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back" href="index.html">&larr; Back to FilmiAdda</a>
+    <h1>FilmiAdda Account &amp; Data Deletion</h1>
+    <p>
+      In accordance with Google Play Data Safety guidelines, you may request permanent deletion of your
+      FilmiAdda account and all associated personal data at any time.
+    </p>
+    <ul>
+      <li><strong>Data Permanently Deleted:</strong> Registered email address, authentication user ID, Continue Watching history, search logs, push notification tokens, and submitted title requests.</li>
+      <li><strong>Retention Period:</strong> All records are permanently erased within <strong>7 business days</strong> of verification.</li>
+    </ul>
+
+    <form id="delForm">
+      <label for="email">Registered FilmiAdda Email Address</label>
+      <input type="email" id="email" required placeholder="you@example.com" />
+
+      <label for="reason">Optional Note</label>
+      <textarea id="reason" rows="3" placeholder="Delete my account and all watch history"></textarea>
+
+      <button type="submit">Submit Account Deletion Request</button>
+    </form>
+
+    <div id="confirmBox" class="notice"></div>
+  </div>
+
+  <script>
+    document.getElementById("delForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const email = document.getElementById("email").value.trim();
+      const reason = document.getElementById("reason").value.trim() || "Please permanently delete my FilmiAdda account and all associated data.";
+      const subject = encodeURIComponent("FilmiAdda Account Deletion Request: " + email);
+      const body = encodeURIComponent("Registered Email: " + email + "\n\nRequest:\n" + reason);
+      const box = document.getElementById("confirmBox");
+      box.style.display = "block";
+      box.innerHTML = "Opening your email client to confirm deletion for <strong>" + email + "</strong>. If it does not open automatically, email <a href='mailto:dipeshmahale16@gmail.com?subject=" + subject + "&body=" + body + "'>dipeshmahale16@gmail.com</a> directly.";
+      window.location.href = "mailto:dipeshmahale16@gmail.com?subject=" + subject + "&body=" + body;
+    });
+  </script>
+</body>
+</html>

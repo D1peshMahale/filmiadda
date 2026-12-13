@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FilmiAdda — Executive Live Analytics & Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background-color: #090B10; color: #F8FAFC; font-family: Inter, system-ui, sans-serif; }
+    .card { background: #111622; border: 1px solid #1E2638; border-radius: 16px; }
+    .pulse-dot { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 card p-5">
+      <div>
+        <div class="flex items-center gap-3">
+          <span class="bg-[#E50914] text-white text-xs font-black px-2.5 py-1 rounded-md tracking-wider">FILMIADDA PRO</span>
+          <span class="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot"></span> LIVE TELEMETRY
+          </span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-black mt-1">Executive Audience & Activity Command Center</h1>
+        <p id="lastUpdated" class="text-xs text-slate-400 mt-1">Connecting to Supabase live stream...</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="exportCSV()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">Export CSV</button>
+        <button onclick="loadDashboard()" class="px-4 py-2 rounded-xl bg-[#E50914] hover:bg-red-700 text-xs font-bold">Refresh Now</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <div class="card p-4">
+        <p class="text-xs text-slate-400 font-semibold">TOTAL USERS</p>
+        <p id="kpiTotalUsers" class="text-3xl font-black mt-1 text-white">—</p>
+        <p class="text-[11px] text-slate-500 mt-1">Registered / Seen</p>
+      </div>
+      <div class="card p-4 border-emerald-500/40">
+        <p class="text-xs text-emerald-400 font-semibold">ACTIVE RIGHT NOW</p>
+        <p id="kpiActiveNow" class="text-3xl font-black mt-1 text-emerald-400">—</p>
+        <p class="text-[11px] text-slate-500 mt-1">Last 15 Minutes</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-slate-400 font-semibold">DAILY ACTIVE (DAU)</p>
+        <p id="kpiDau" class="text-3xl font-black mt-1 text-sky-400">—</p>
+        <p class="text-[11px] text-slate-500 mt-1">Last 24 Hours</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-slate-400 font-semibold">WEEKLY / MONTHLY</p>
+        <p id="kpiWauMau" class="text-2xl font-black mt-2 text-indigo-400">— / —</p>
+        <p class="text-[11px] text-slate-500 mt-1">WAU (7d) / MAU (30d)</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-slate-400 font-semibold">PUSH SUBSCRIBERS</p>
+        <p id="kpiPush" class="text-3xl font-black mt-1 text-amber-400">—</p>
+        <p class="text-[11px] text-slate-500 mt-1">Reachable Devices</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-slate-400 font-semibold">CATALOG & REQUESTS</p>
+        <p id="kpiCatalog" class="text-2xl font-black mt-2 text-rose-400">—</p>
+        <p id="kpiReqSub" class="text-[11px] text-slate-500 mt-1">Pending / Fulfilled</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="card p-5 lg:col-span-2">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300 mb-3">7-Day Streaming Activity Trend</h2>
+        <canvas id="activityChart" height="115"></canvas>
+      </div>
+      <div class="card p-5">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300 mb-3">Catalog Mix by Category</h2>
+        <canvas id="categoryChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Live User Watch Activity</h2>
+          <span class="text-xs text-slate-500">Latest 25 sessions</span>
+        </div>
+        <div class="overflow-x-auto max-h-96">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2">User ID</th>
+                <th class="py-2">Title Watched</th>
+                <th class="py-2">Progress</th>
+                <th class="py-2">Last Active</th>
+              </tr>
+            </thead>
+            <tbody id="watchTable" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">User Movie & Series Requests</h2>
+          <span class="text-xs text-slate-500">Auto-fulfilled by Bot</span>
+        </div>
+        <div class="overflow-x-auto max-h-96">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2">Requested Title</th>
+                <th class="py-2">Type</th>
+                <th class="py-2">Status</th>
+                <th class="py-2">Requested At</th>
+              </tr>
+            </thead>
+            <tbody id="requestTable" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://ivonxxqrfrpxwpwagxpz.supabase.co";
+    const SUPABASE_ANON_KEY = "";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let actChart = null, catChart = null, latestWatchRows = [];
+
+    function timeAgo(iso) {
+      if (!iso) return "—";
+      const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+      if (mins < 1) return "Just now";
+      if (mins < 60) return mins + "m ago";
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + "h ago";
+      return Math.floor(hrs / 24) + "d ago";
+    }
+
+    async function loadDashboard() {
+      try {
+        const [catRes, watchRes, reqRes, pushRes, rpcRes] = await Promise.all([
+          db.from("catalog_items").select("id, title, category"),
+          db.from("watch_progress").select("user_id, item_id, progress_seconds, duration_seconds, updated_at").order("updated_at", { ascending: false }).limit(500),
+          db.from("content_requests").select("title, content_type, status, created_at").order("created_at", { ascending: false }).limit(100),
+          db.from("push_tokens").select("id", { count: "exact", head: true }),
+          db.rpc("get_filmiadda_admin_stats")
+        ]);
+
+        const catalog = catRes.data || [];
+        const watches = watchRes.data || [];
+        const reqs = reqRes.data || [];
+        const stats = rpcRes.data;
+
+        const now = Date.now();
+        const uniqueUsers = new Set(watches.map(w => w.user_id).filter(Boolean));
+        const active15m = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 15 * 60000).map(w => w.user_id)).size;
+        const dau24h = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 86400000).map(w => w.user_id)).size;
+        const wau7d = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 7 * 86400000).map(w => w.user_id)).size;
+        const mau30d = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 30 * 86400000).map(w => w.user_id)).size;
+
+        document.getElementById("kpiTotalUsers").textContent = stats ? stats.total_users : uniqueUsers.size;
+        document.getElementById("kpiActiveNow").textContent = stats ? stats.active_now : active15m;
+        document.getElementById("kpiDau").textContent = stats ? stats.dau : dau24h;
+        document.getElementById("kpiWauMau").textContent = stats ? `${stats.wau} / ${stats.mau}` : `${wau7d} / ${mau30d}`;
+        document.getElementById("kpiPush").textContent = stats ? stats.push_devices : (pushRes.count ?? 0);
+        document.getElementById("kpiCatalog").textContent = catalog.length + " Titles";
+
+        const pendingCount = reqs.filter(r => r.status === "pending").length;
+        const fulfilledCount = reqs.filter(r => r.status === "fulfilled").length;
+        document.getElementById("kpiReqSub").textContent = `${pendingCount} pending • ${fulfilledCount} fulfilled`;
+
+        const titleMap = {};
+        const catCounts = {};
+        catalog.forEach(c => {
+          titleMap[c.id] = c.title;
+          const k = (c.category || "other").toUpperCase();
+          catCounts[k] = (catCounts[k] || 0) + 1;
+        });
+
+        latestWatchRows = watches;
+        document.getElementById("watchTable").innerHTML = watches.slice(0, 25).map(w => {
+          const pct = w.duration_seconds ? Math.min(100, Math.round((w.progress_seconds / w.duration_seconds) * 100)) + "%" : (w.progress_seconds || 0) + "s";
+          const tName = titleMap[w.item_id] || (w.item_id || "Stream").slice(0, 14);
+          return `<tr>
+            <td class="py-2.5 font-mono text-slate-400">${(w.user_id || "guest").slice(0, 8)}…</td>
+            <td class="py-2.5 font-semibold text-white truncate max-w-[180px]">${tName}</td>
+            <td class="py-2.5 text-sky-400 font-bold">${pct}</td>
+            <td class="py-2.5 text-slate-400">${timeAgo(w.updated_at)}</td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="4" class="py-4 text-center text-slate-500">No watch sessions recorded yet</td></tr>`;
+
+        document.getElementById("requestTable").innerHTML = reqs.slice(0, 30).map(r => {
+          const badge = r.status === "fulfilled"
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">FULFILLED</span>`
+            : `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">PENDING</span>`;
+          return `<tr>
+            <td class="py-2.5 font-semibold text-white">${r.title}</td>
+            <td class="py-2.5 uppercase text-slate-400">${r.content_type || "movie"}</td>
+            <td class="py-2.5">${badge}</td>
+            <td class="py-2.5 text-slate-400">${timeAgo(r.created_at)}</td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="4" class="py-4 text-center text-slate-500">No user requests yet</td></tr>`;
+
+        const days = [], dayCounts = [];
+        for (let i = 6; i >= 0; i--) {
+          const key = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+          days.push(key.slice(5));
+          dayCounts.push(watches.filter(w => (w.updated_at || "").startsWith(key)).length);
+        }
+
+        if (actChart) actChart.destroy();
+        actChart = new Chart(document.getElementById("activityChart"), {
+          type: "line",
+          data: {
+            labels: days,
+            datasets: [{
+              label: "Active Watch Sessions",
+              data: dayCounts,
+              borderColor: "#E50914",
+              backgroundColor: "rgba(229, 9, 20, 0.18)",
+              fill: true,
+              tension: 0.35
+            }]
+          },
+          options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: "#1E2638" } }, x: { grid: { display: false } } } }
+        });
+
+        if (catChart) catChart.destroy();
+        catChart = new Chart(document.getElementById("categoryChart"), {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(catCounts),
+            datasets: [{
+              data: Object.values(catCounts),
+              backgroundColor: ["#E50914", "#38BDF8", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899"]
+            }]
+          },
+          options: { plugins: { legend: { position: "bottom", labels: { color: "#CBD5E1", font: { size: 11 } } } } }
+        });
+
+        document.getElementById("lastUpdated").textContent = "Last synced: " + new Date().toLocaleTimeString() + " • Auto-refreshes every 30s";
+      } catch (e) {
+        document.getElementById("lastUpdated").textContent = "Sync notice: " + e.message;
+      }
+    }
+
+    function exportCSV() {
+      const rows = [["user_id", "item_id", "progress_seconds", "updated_at"], ...latestWatchRows.map(r => [r.user_id, r.item_id, r.progress_seconds, r.updated_at])];
+      const csv = rows.map(r => r.join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "filmiadda_activity.csv";
+      a.click();
+    }
+
+    loadDashboard();
+    setInterval(loadDashboard, 30000);
+  </script>
+</body>
+</html>
