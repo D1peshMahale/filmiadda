@@ -156,8 +156,8 @@
       try {
         const [catRes, watchRes, reqRes, pushRes, rpcRes] = await Promise.all([
           db.from("catalog_items").select("id, title, category"),
-          db.from("watch_progress").select("user_id, item_id, progress_seconds, duration_seconds, updated_at").order("updated_at", { ascending: false }).limit(500),
-          db.from("content_requests").select("title, content_type, status, created_at").order("created_at", { ascending: false }).limit(100),
+          db.from("app_users").select("user_id, nickname, platform, app_version, watch_count, last_active_at").order("last_active_at", { ascending: false }).limit(500),
+          db.from("content_requests").select("title, media_type, status, created_at").order("created_at", { ascending: false }).limit(100),
           db.from("push_tokens").select("id", { count: "exact", head: true }),
           db.rpc("get_filmiadda_admin_stats")
         ]);
@@ -169,10 +169,10 @@
 
         const now = Date.now();
         const uniqueUsers = new Set(watches.map(w => w.user_id).filter(Boolean));
-        const active15m = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 15 * 60000).map(w => w.user_id)).size;
-        const dau24h = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 86400000).map(w => w.user_id)).size;
-        const wau7d = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 7 * 86400000).map(w => w.user_id)).size;
-        const mau30d = new Set(watches.filter(w => now - new Date(w.updated_at).getTime() <= 30 * 86400000).map(w => w.user_id)).size;
+        const active15m = new Set(watches.filter(w => now - new Date(w.last_active_at).getTime() <= 15 * 60000).map(w => w.user_id)).size;
+        const dau24h = new Set(watches.filter(w => now - new Date(w.last_active_at).getTime() <= 86400000).map(w => w.user_id)).size;
+        const wau7d = new Set(watches.filter(w => now - new Date(w.last_active_at).getTime() <= 7 * 86400000).map(w => w.user_id)).size;
+        const mau30d = new Set(watches.filter(w => now - new Date(w.last_active_at).getTime() <= 30 * 86400000).map(w => w.user_id)).size;
 
         document.getElementById("kpiTotalUsers").textContent = stats ? stats.total_users : uniqueUsers.size;
         document.getElementById("kpiActiveNow").textContent = stats ? stats.active_now : active15m;
@@ -201,7 +201,7 @@
             <td class="py-2.5 font-mono text-slate-400">${(w.user_id || "guest").slice(0, 8)}…</td>
             <td class="py-2.5 font-semibold text-white truncate max-w-[180px]">${tName}</td>
             <td class="py-2.5 text-sky-400 font-bold">${pct}</td>
-            <td class="py-2.5 text-slate-400">${timeAgo(w.updated_at)}</td>
+            <td class="py-2.5 text-slate-400">${timeAgo(w.last_active_at)}</td>
           </tr>`;
         }).join("") || `<tr><td colspan="4" class="py-4 text-center text-slate-500">No watch sessions recorded yet</td></tr>`;
 
@@ -211,7 +211,7 @@
             : `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">PENDING</span>`;
           return `<tr>
             <td class="py-2.5 font-semibold text-white">${r.title}</td>
-            <td class="py-2.5 uppercase text-slate-400">${r.content_type || "movie"}</td>
+            <td class="py-2.5 uppercase text-slate-400">${(r.media_type || r.content_type || 'movie') || "movie"}</td>
             <td class="py-2.5">${badge}</td>
             <td class="py-2.5 text-slate-400">${timeAgo(r.created_at)}</td>
           </tr>`;
@@ -221,7 +221,7 @@
         for (let i = 6; i >= 0; i--) {
           const key = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
           days.push(key.slice(5));
-          dayCounts.push(watches.filter(w => (w.updated_at || "").startsWith(key)).length);
+          dayCounts.push(watches.filter(w => (w.last_active_at || "").startsWith(key)).length);
         }
 
         if (actChart) actChart.destroy();
@@ -261,7 +261,7 @@
     }
 
     function exportCSV() {
-      const rows = [["user_id", "item_id", "progress_seconds", "updated_at"], ...latestWatchRows.map(r => [r.user_id, r.item_id, r.progress_seconds, r.updated_at])];
+      const rows = [["user_id", "item_id", "progress_seconds", "updated_at"], ...latestWatchRows.map(r => [r.user_id, (r.nickname ? `${r.nickname} (${r.platform || 'android'})` : (r.platform || 'Android User')), (r.watch_count ?? 0), r.last_active_at])];
       const csv = rows.map(r => r.join(",")).join("\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
