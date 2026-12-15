@@ -146,7 +146,13 @@
         if (!window.supabase || !window.supabase.createClient) {
           throw new Error("Supabase SDK blocked or failed to load from CDN. Disable Brave Shields for this page.");
         }
-        window.__filmiaddaDb = window.supabase.createClient("https://ivonxxqrfrpxwpwagxpz.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml2b254eHFyZnJweHdwd2FneHB6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5Njc5NDgwOSwiZXhwIjoyMTEyMzcwODA5fQ.0P9VqshwGKUOhck1Cy614ZbVJuPBcwXLwcxREYaqTyA");
+        let adminKey = sessionStorage.getItem("filmiadda_admin_key");
+    if (!adminKey) {
+      adminKey = window.prompt("Enter Supabase Admin Secret Key (stored only in this browser tab):");
+      if (!adminKey) throw new Error("Admin key required.");
+      sessionStorage.setItem("filmiadda_admin_key", adminKey.trim());
+    }
+    window.__filmiaddaDb = window.supabase.createClient("https://ivonxxqrfrpxwpwagxpz.supabase.co", adminKey.trim());
       }
       return window.__filmiaddaDb;
     }
